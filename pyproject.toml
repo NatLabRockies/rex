@@ -69,7 +69,7 @@ build = [
 ]
 
 [project.urls]
-homepage = "https://www2.nrel.gov/gis/renewable-energy-potential"
+homepage = "https://www.nlr.gov/gis/rev"
 documentation = "https://natlabrockies.github.io/rex/"
 repository = "https://github.com/NatLabRockies/rex"
 
