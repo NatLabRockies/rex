@@ -38,7 +38,6 @@ jobs:
           pip install --upgrade pip
           pip install -e ".[test]"
       - name: Install PySAM
-        if: ${{ matrix.python-version <= 3.13 }}
         run: pip install "NLR-PySAM>=8.0.0.post1,<9.0.0"
       - name: Run Tests
         run: |
