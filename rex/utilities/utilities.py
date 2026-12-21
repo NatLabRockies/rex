@@ -13,9 +13,14 @@ import importlib
 from fnmatch import fnmatch
 import numpy as np
 import pandas as pd
-from pandas.api.types import (CategoricalDtype, is_bool_dtype,
-                              is_float_dtype, is_integer_dtype,
-                              is_object_dtype, is_string_dtype)
+from pandas.core.dtypes.dtypes import CategoricalDtype
+from pandas.core.dtypes.common import (
+    is_bool_dtype,
+    is_float_dtype,
+    is_integer_dtype,
+    is_object_dtype,
+    is_string_dtype
+)
 import re
 from scipy.spatial import cKDTree
 import time
