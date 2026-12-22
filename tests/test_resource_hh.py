@@ -29,6 +29,27 @@ def test_single_hh():
                                   wind['temperature_80m'])
 
 
+def test_circular_interp():
+    """Test circular interpolation of wind direction between two heights"""
+    ts_80 = np.array([350., 10., 110., 200., 270.])
+    ts_100 = np.array([10., 350., 140., 160., 270.])
+
+    # The input heights give back the input directions
+    out = WindResource.circular_interp(ts_80, 80, ts_100, 100, 80)
+    assert np.allclose(out, ts_80)
+    out = WindResource.circular_interp(ts_80, 80, ts_100, 100, 100)
+    assert np.allclose(out, ts_100)
+
+    # Halfway between, along the shorter arc (through north where it crosses)
+    out = WindResource.circular_interp(ts_80, 80, ts_100, 100, 90)
+    assert np.allclose(np.minimum(out, 360 - out), [0., 0., 125., 180., 90.])
+    assert np.allclose(out[2:], [125., 180., 270.])
+
+    # Extrapolation continues the same increment
+    out = WindResource.circular_interp(ts_80, 80, ts_100, 100, 110)
+    assert np.allclose(out, [20., 340., 155., 140., 270.])
+
+
 def test_p_lapse_rate():
     """Test pressure-based lapse rate when there's only a single pressure level
     available.

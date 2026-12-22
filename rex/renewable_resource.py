@@ -1179,7 +1179,7 @@ class WindResource(AbstractInterpolatedResource):
         da = cls.shortest_angle(ts_1, ts_2) * h_f
         da = np.sign(da) * (np.abs(da) % 360)
 
-        out = (ts_2 + da) % 360
+        out = (ts_1 + da) % 360
 
         return out
 
