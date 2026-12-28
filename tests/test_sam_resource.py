@@ -660,5 +660,27 @@ def execute_pytest(capture='all', flags='-rapP'):
     pytest.main(['-q', '--show-capture={}'.format(capture), fname, flags])
 
 
+
+def test_preload_sam_per_site_hub_heights():
+    """Duplicate gids keep their own hub height and interpolated
+    windspeeds do not depend on the other sites in the chunk."""
+    h5 = os.path.join(TESTDATADIR, 'wtk/ri_100_wtk_2012.h5')
+
+    sam_res = WindResource.preload_SAM(h5, [0, 0], [80, 100])
+    dfs = [res_df for res_df, _ in sam_res]
+    with WindResource(h5) as res:
+        assert np.allclose(dfs[0]['windspeed'],
+                           res['windspeed_80m', :, 0])
+        assert np.allclose(dfs[1]['windspeed'],
+                           res['windspeed_100m', :, 0])
+
+    sam_res = WindResource.preload_SAM(h5, [0, 1], 90)
+    dfs = [res_df for res_df, _ in sam_res]
+    sam_res = WindResource.preload_SAM(h5, [0], 90)
+    single = [res_df for res_df, _ in sam_res]
+    assert np.allclose(dfs[0]['windspeed'], single[0]['windspeed'])
+
+
+
 if __name__ == '__main__':
     execute_pytest()
