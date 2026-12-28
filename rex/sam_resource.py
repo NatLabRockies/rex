@@ -292,7 +292,7 @@ class SAMResource:
     def __next__(self):
         if self._i < self._n:
             site = self.sites[self._i]
-            res_df, site_meta = self._get_res_df(site)
+            res_df, site_meta = self._get_res_df(site, idx=self._i)
             self._i += 1
             return res_df, site_meta
         else:
@@ -938,7 +938,7 @@ class SAMResource:
 
         return ts
 
-    def _get_res_df(self, site):
+    def _get_res_df(self, site, idx=None):
         """
         Get resource time-series
 
@@ -957,7 +957,7 @@ class SAMResource:
 
         self.runnable()
         try:
-            idx = self.sites.index(site)
+            idx = self.sites.index(site) if idx is None else idx
         except ValueError as ex:
             msg = '{} is not in available sites'.format(site)
             logger.error(msg)
