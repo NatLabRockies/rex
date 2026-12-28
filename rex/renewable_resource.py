@@ -1110,12 +1110,12 @@ class WindResource(AbstractInterpolatedResource):
             ts_1, ts_2 = ts_2, ts_1
 
         if mean:
-            alpha = (np.log(ts_2.mean() / ts_1.mean())
+            alpha = (np.log(ts_2.mean(axis=0) / ts_1.mean(axis=0))
                      / np.log(h_2 / h_1))
 
-            if alpha < 0.06:
+            if np.any(alpha < 0.06):
                 warnings.warn('Alpha is < 0.06', RuntimeWarning)
-            elif alpha > 0.6:
+            elif np.any(alpha > 0.6):
                 warnings.warn('Alpha is > 0.6', RuntimeWarning)
         else:
             # Replace zero values for alpha calculation
