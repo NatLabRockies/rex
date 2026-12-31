@@ -258,7 +258,7 @@ class ResourceDataset:
         return zip_slices
 
     @staticmethod
-    def _list_to_slice(ds_slice):
+    def _list_to_slice(ds_slice, row_dataset=None):
         """
         Check ds_slice to see if it is an int, slice, or list. Return
         pieces required for fancy indexing based on input type.
@@ -268,6 +268,8 @@ class ResourceDataset:
         ds_slice : tuple
             Tuple of (int, slice, list, ndarray) of what to extract from ds,
             each arg is for a sequential axis
+        row_dataset : h5py.Dataset | None
+            Dataset to consider for strided reads on the first axis.
 
         Returns
         -------
@@ -282,10 +284,26 @@ class ResourceDataset:
             if np.issubdtype(in_slice.dtype, np.dtype(bool)):
                 in_slice = np.where(in_slice)[0]
 
-            s = in_slice.min()
-            e = in_slice.max() + 1
-            ds_slice = slice(s, e, None)
+            # Use Python bounds so adding one cannot overflow the index dtype.
+            s = in_slice.min().item()
+            e = in_slice.max().item() + 1
             ds_idx = in_slice - s
+            step = None
+            # Strided reads can be slower on dense requests, narrow
+            # datasets and chunked storage. Check the index span first.
+            if (s >= 0 and e - s >= 4 * in_slice.size
+                    and isinstance(row_dataset, h5py.Dataset)
+                    and row_dataset.chunks is None
+                    and row_dataset.ndim > 1 and row_dataset.shape[1] > 1
+                    and np.issubdtype(ds_idx.dtype, np.integer)):
+                # The common stride also works for gaps, duplicates and
+                # unsorted requests. Keep the original order in ds_idx.
+                stride = int(np.gcd.reduce(ds_idx, axis=None))
+                if stride >= 4:
+                    step = stride
+                    ds_idx //= step
+
+            ds_slice = slice(s, e, step)
         elif isinstance(ds_slice, slice):
             ds_idx = slice(None)
 
@@ -495,7 +513,8 @@ class ResourceDataset:
         slices = ()
         idx_slice = ()
         for ax_slice in ds_slice:
-            ax_slice, ax_idx = self._list_to_slice(ax_slice)
+            rows = self.ds if not slices else None
+            ax_slice, ax_idx = self._list_to_slice(ax_slice, rows)
             slices += (ax_slice,)
             if ax_idx is not None:
                 idx_slice += (ax_idx,)

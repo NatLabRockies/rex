@@ -9,6 +9,7 @@ import pytest
 
 from rex import TESTDATADIR
 from rex.renewable_resource import NSRDB
+from rex.resource import ResourceDataset
 
 
 def get_baseline(path, dset, ds_slice):
@@ -81,6 +82,61 @@ def test_4d_list_gets(ds_slice):
         test = f[dset_slice]
 
     assert np.allclose(baseline, test)
+
+
+@pytest.mark.parametrize('rows, max_rows', [
+    ([5, 29, 53, 77], 4),
+    ([77, 5, 29, 5], 4),  # out of order, missing and repeated samples
+    (np.arange(256) % 24 == 5, 11),
+    (np.array([255, 7, 23, 7], dtype=np.uint8), 32),
+    ([5, 5], 1),
+    ([5, 6, 9], 5),
+])
+def test_contiguous_row_selection(tmp_path, rows, max_rows):
+    """Read only rows on the common time grid of a list or mask."""
+    data = np.arange(256 * 3, dtype=np.int16).reshape(256, 3)
+    reads = []
+
+    class RecordingDataset(h5py.Dataset):
+        """Count rows returned by h5py before NumPy indexing."""
+
+        def __getitem__(self, key):
+            result = super().__getitem__(key)
+            reads.append(len(result))
+            return result
+
+    with h5py.File(tmp_path / 'resource.h5', 'w') as h5:
+        ds = h5.create_dataset('data', data=data)
+        actual = ResourceDataset(RecordingDataset(ds.id))[rows, 1:]
+
+    np.testing.assert_array_equal(actual, data[rows, 1:], strict=True)
+    assert sum(reads) <= max_rows
+
+
+@pytest.mark.parametrize('shape, step', [
+    ((256,), 24),
+    ((256, 1), 24),
+    ((256, 4), 2),
+    ((256, 4), 3),
+])
+def test_keep_contiguous_read_for_narrow_or_dense_data(tmp_path, shape, step):
+    """For these inputs a strided read can cost more than the copy."""
+    data = np.arange(np.prod(shape)).reshape(shape)
+    rows = np.arange(0, shape[0], step)
+    keys = []
+
+    class RecordingDataset(h5py.Dataset):
+        def __getitem__(self, key):
+            keys.append(key)
+            return super().__getitem__(key)
+
+    with h5py.File(tmp_path / 'resource.h5', 'w') as h5:
+        ds = h5.create_dataset('data', data=data)
+        actual = ResourceDataset(RecordingDataset(ds.id))[rows]
+
+    np.testing.assert_array_equal(actual, data[rows], strict=True)
+    assert len(keys) == 1
+    assert keys[0][0].step is None
 
 
 def test_index_error():
